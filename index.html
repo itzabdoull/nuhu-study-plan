@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Tracker — Radiography Courses</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --card: #161a22;
+    --border: #1f2433;
+    --accent: #00e5ff;
+    --accent2: #7c5cfc;
+    --accent3: #ff6b6b;
+    --gold: #f5c542;
+    --text: #e8ecf4;
+    --muted: #5a6380;
+    --green: #22d3a3;
+    --done-bg: #0d1f1a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 860px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* HEADER */
+  .header {
+    margin-bottom: 40px;
+    border-left: 3px solid var(--accent);
+    padding-left: 20px;
+  }
+  .header .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .header h1 {
+    font-size: clamp(28px, 6vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--text), var(--muted));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  /* OVERALL PROGRESS */
+  .overall-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-wrap: wrap;
+  }
+  .overall-ring {
+    position: relative;
+    width: 90px;
+    height: 90px;
+    flex-shrink: 0;
+  }
+  .overall-ring svg { transform: rotate(-90deg); }
+  .overall-ring .ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+  .overall-ring .ring-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 251.2;
+    stroke-dashoffset: 251.2;
+    transition: stroke-dashoffset 0.8s cubic-bezier(.4,0,.2,1);
+  }
+  .ring-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-label span:first-child {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+  }
+  .ring-label span:last-child { font-size: 10px; color: var(--muted); }
+
+  .overall-info { flex: 1; min-width: 180px; }
+  .overall-info h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .overall-info p { font-size: 13px; color: var(--muted); }
+  .stats-row {
+    display: flex;
+    gap: 24px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .stat { text-align: center; }
+  .stat .val {
+    font-size: 22px;
+    font-weight: 800;
+    font-family: 'DM Mono', monospace;
+  }
+  .stat .key { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat.done .val { color: var(--green); }
+  .stat.left .val { color: var(--gold); }
+  .stat.total .val { color: var(--accent2); }
+
+  /* COURSE CARDS */
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .course-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .course-card:hover { border-color: var(--accent2); }
+  .course-card.completed { border-color: var(--green); background: var(--done-bg); }
+
+  .course-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .course-code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .course-card.completed .course-code { color: var(--green); background: #0d2e24; }
+
+  .course-title { font-size: 15px; font-weight: 700; flex: 1; }
+  .course-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .topic-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .course-percent {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent2);
+    min-width: 38px;
+    text-align: right;
+  }
+  .course-card.completed .course-percent { color: var(--green); }
+
+  /* Mini progress bar in header */
+  .mini-bar-wrap {
+    height: 3px;
+    background: var(--border);
+    border-radius: 0;
+  }
+  .mini-bar {
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 0;
+    transition: width 0.4s ease;
+  }
+  .course-card.completed .mini-bar { background: var(--green); }
+
+  /* Topics list */
+  .topics-body {
+    display: none;
+    padding: 0 20px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .topics-body.open { display: block; }
+
+  .topics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .topic-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .topic-item:hover { border-color: var(--accent2); }
+  .topic-item.done {
+    background: #0d1f1a;
+    border-color: #1a3d30;
+  }
+  .topic-item.done .topic-name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--green); }
+
+  .topic-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    font-size: 11px;
+  }
+  .topic-item.done .topic-check {
+    background: var(--green);
+    border-color: var(--green);
+    color: #000;
+  }
+
+  .topic-name { font-size: 13px; font-weight: 500; flex: 1; }
+
+  /* Chevron */
+  .chevron {
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .chevron.open { transform: rotate(180deg); }
+
+  /* Reset */
+  .reset-btn {
+    margin-top: 40px;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .reset-btn:hover { border-color: var(--accent3); color: var(--accent3); }
+
+  @media (max-width: 500px) {
+    .overall-card { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .course-title { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="label">Academic Semester</div>
+    <h1>Study Plan<br>& Tracker</h1>
+    <p>Radiography — 9 Courses · Track your topics as you study them</p>
+  </div>
+
+  <!-- Overall progress -->
+  <div class="overall-card">
+    <div class="overall-ring">
+      <svg width="90" height="90" viewBox="0 0 90 90">
+        <circle class="ring-bg" cx="45" cy="45" r="40"/>
+        <circle class="ring-fill" id="overallRing" cx="45" cy="45" r="40"/>
+      </svg>
+      <div class="ring-label">
+        <span id="overallPct">0%</span>
+        <span>done</span>
+      </div>
+    </div>
+    <div class="overall-info">
+      <h2>Overall Progress</h2>
+      <p>Across all 9 courses</p>
+      <div class="stats-row">
+        <div class="stat done">
+          <div class="val" id="statDone">0</div>
+          <div class="key">Done</div>
+        </div>
+        <div class="stat left">
+          <div class="val" id="statLeft">45</div>
+          <div class="key">Remaining</div>
+        </div>
+        <div class="stat total">
+          <div class="val" id="statTotal">45</div>
+          <div class="key">Total Topics</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Courses & Topics</div>
+  <div id="courseList"></div>
+
+  <button class="reset-btn" onclick="resetAll()">↺ Reset All Progress</button>
+</div>
+
+<script>
+const COURSES = [
+  {
+    code: "ANA301",
+    title: "Head & Neck",
+    color: "#00e5ff",
+    topics: [
+      "Overview of Head & Neck Anatomy",
+      "Bones of the Skull & Cranium",
+      "Facial Bones & Sinuses",
+      "Cervical Vertebrae (C1–C7)",
+      "Muscles of the Head & Neck",
+      "Cranial Nerves (Overview)",
+      "Blood Supply to Head & Neck",
+      "Lymphatics & Salivary Glands",
+      "Clinical Correlations & Imaging Applications"
+    ]
+  },
+  {
+    code: "PHL311",
+    title: "The Renal Physiology",
+    color: "#7c5cfc",
+    topics: [
+      "Kidney Structure & Nephron Anatomy"
+    ]
+  },
+  {
+    code: "RDG301",
+    title: "Radiobiology",
+    color: "#ff6b6b",
+    topics: [
+      "Introduction to Radiobiology",
+      "Ionizing Radiation & Cell Interactions",
+      "DNA Damage & Repair Mechanisms",
+      "Deterministic vs Stochastic Effects",
+      "Acute & Chronic Radiation Syndromes",
+      "Radiation Sensitivity (LET, RBE)",
+      "Radiation Protection Principles"
+    ]
+  },
+  {
+    code: "RDG302",
+    title: "Radiographic Anatomy",
+    color: "#f5c542",
+    topics: [
+      "Chest X-Ray Anatomy",
+      "Abdominal Radiographic Anatomy",
+      "Upper Limb — Bones & Joints",
+      "Lower Limb — Bones & Joints",
+      "Spine Radiographic Anatomy",
+      "Skull & Facial Bones on X-Ray",
+      "Video Reviews & Labelling Practice"
+    ]
+  },
+  {
+    code: "RDG304",
+    title: "Radiographic Procedure",
+    color: "#22d3a3",
+    topics: [
+      "Patient Positioning Fundamentals",
+      "Routine Projections (Chest, Abdomen, Extremities)",
+      "Special Procedures & Contrast Studies"
+    ]
+  },
+  {
+    code: "RDG306",
+    title: "Radiographic Imaging",
+    color: "#f97316",
+    topics: [
+      "X-Ray Production & Tube Design",
+      "Image Receptors & Digital Detectors",
+      "Exposure Factors (kVp, mAs, Time)",
+      "Image Quality — Density & Contrast",
+      "Image Quality — Sharpness & Distortion",
+      "Grids & Scatter Radiation",
+      "Automatic Exposure Control (AEC)",
+      "Digital Radiography (CR vs DR)",
+      "Image Processing & Post-Processing",
+      "Quality Assurance & Artefacts",
+      "Radiation Dose Optimization (ALARA)"
+    ]
+  },
+  {
+    code: "RDG307",
+    title: "Radiographic Psychology",
+    color: "#e879f9",
+    topics: [
+      "Patient Communication & Psychology",
+      "Handling Anxiety, Paediatric & Elderly Patients"
+    ]
+  },
+  {
+    code: "RDG308",
+    title: "Pathology",
+    color: "#34d399",
+    topics: [
+      "Introduction to Pathology & Disease Classification",
+      "Respiratory Pathology on Imaging",
+      "Skeletal & Musculoskeletal Pathology",
+      "Abdominal & GI Pathology on Imaging"
+    ]
+  },
+  {
+    code: "RDG813",
+    title: "Pharmacology",
+    color: "#60a5fa",
+    topics: [
+      "Contrast Media — Types & Properties",
+      "Adverse Reactions & Emergency Drug Management"
+    ]
+  }
+];
+
+// Total topics
+const TOTAL = COURSES.reduce((s, c) => s + c.topics.length, 0);
+document.getElementById('statTotal').textContent = TOTAL;
+document.getElementById('statLeft').textContent = TOTAL;
+
+// Load saved progress
+function loadState() {
+  try { return JSON.parse(localStorage.getItem('studyTracker') || '{}'); }
+  catch { return {}; }
+}
+function saveState(state) {
+  localStorage.setItem('studyTracker', JSON.stringify(state));
+}
+let state = loadState();
+
+function getKey(ci, ti) { return `${COURSES[ci].code}_${ti}`; }
+
+function isDone(ci, ti) { return !!state[getKey(ci, ti)]; }
+
+function countDone(ci) {
+  return COURSES[ci].topics.filter((_, ti) => isDone(ci, ti)).length;
+}
+
+function totalDone() {
+  return COURSES.reduce((s, _, ci) => s + countDone(ci), 0);
+}
+
+function updateOverall() {
+  const done = totalDone();
+  const pct = Math.round((done / TOTAL) * 100);
+  document.getElementById('overallPct').textContent = pct + '%';
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statLeft').textContent = TOTAL - done;
+  // Ring animation
+  const ring = document.getElementById('overallRing');
+  const circumference = 251.2;
+  ring.style.strokeDashoffset = circumference - (circumference * pct / 100);
+}
+
+function updateCard(ci) {
+  const done = countDone(ci);
+  const total = COURSES[ci].topics.length;
+  const pct = Math.round((done / total) * 100);
+  const card = document.getElementById(`card-${ci}`);
+  document.getElementById(`pct-${ci}`).textContent = pct + '%';
+  document.getElementById(`bar-${ci}`).style.width = pct + '%';
+  document.getElementById(`topicCount-${ci}`).textContent = `${done}/${total}`;
+  if (pct === 100) card.classList.add('completed');
+  else card.classList.remove('completed');
+}
+
+function toggleTopic(ci, ti) {
+  const key = getKey(ci, ti);
+  if (state[key]) delete state[key];
+  else state[key] = true;
+  saveState(state);
+  const item = document.getElementById(`topic-${ci}-${ti}`);
+  item.classList.toggle('done', !!state[key]);
+  item.querySelector('.topic-check').textContent = state[key] ? '✓' : '';
+  updateCard(ci);
+  updateOverall();
+}
+
+function toggleBody(ci) {
+  const body = document.getElementById(`body-${ci}`);
+  const chev = document.getElementById(`chev-${ci}`);
+  body.classList.toggle('open');
+  chev.classList.toggle('open');
+}
+
+function resetAll() {
+  if (!confirm('Reset all progress?')) return;
+  state = {};
+  saveState(state);
+  renderAll();
+}
+
+function renderAll() {
+  const list = document.getElementById('courseList');
+  list.innerHTML = '';
+  COURSES.forEach((course, ci) => {
+    const done = countDone(ci);
+    const total = course.topics.length;
+    const pct = Math.round((done / total) * 100);
+
+    const card = document.createElement('div');
+    card.className = 'course-card' + (pct === 100 ? ' completed' : '');
+    card.id = `card-${ci}`;
+
+    card.innerHTML = `
+      <div class="mini-bar-wrap">
+        <div class="mini-bar" id="bar-${ci}" style="width:${pct}%"></div>
+      </div>
+      <div class="course-header" onclick="toggleBody(${ci})">
+        <div class="course-code">${course.code}</div>
+        <div class="course-title">${course.title}</div>
+        <div class="course-meta">
+          <span class="topic-count" id="topicCount-${ci}">${done}/${total}</span>
+          <span class="course-percent" id="pct-${ci}">${pct}%</span>
+          <div class="chevron" id="chev-${ci}">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="topics-body" id="body-${ci}">
+        <div class="topics-grid">
+          ${course.topics.map((topic, ti) => `
+            <div class="topic-item${isDone(ci, ti) ? ' done' : ''}" id="topic-${ci}-${ti}" onclick="toggleTopic(${ci}, ${ti})">
+              <div class="topic-check">${isDone(ci, ti) ? '✓' : ''}</div>
+              <div class="topic-name">${topic}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+  updateOverall();
+}
+
+renderAll();
+
+// Animate ring on load
+setTimeout(updateOverall, 100);
+</script>
+</body>
+</html>
